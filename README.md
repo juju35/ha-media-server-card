@@ -1,5 +1,6 @@
 # ha-media-server-card
 
+<!-- ha-marketplace:exclude-start -->
 [![Marketplace](https://img.shields.io/badge/Marketplace-Custom-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
 [![HACS Validation](https://github.com/juju35/ha-media-server-card/actions/workflows/hacs.yml/badge.svg)](https://github.com/juju35/ha-media-server-card/actions/workflows/hacs.yml)
 [![Validate](https://github.com/juju35/ha-media-server-card/actions/workflows/validate.yml/badge.svg)](https://github.com/juju35/ha-media-server-card/actions/workflows/validate.yml)
@@ -7,6 +8,7 @@
 [![Release](https://img.shields.io/github/v/release/juju35/ha-media-server-card)](https://github.com/juju35/ha-media-server-card/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/juju35/ha-media-server-card/blob/main/LICENSE)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/julienstep9)
+<!-- ha-marketplace:exclude-end -->
 
 <p align="center"><img src="https://raw.githubusercontent.com/juju35/ha-media-server-card/main/images/icon.svg" alt="Media Server Card" width="120"></p>
 
@@ -59,6 +61,7 @@ The card reads the sensors and actions of these integrations:
 | <img src="https://raw.githubusercontent.com/juju35/ha-media-server-card/main/images/lidarr.png" alt="Lidarr" height="16"> | [Lidarr](https://www.home-assistant.io/integrations/lidarr/) (built in) | Upcoming albums and queue |
 | <img src="https://raw.githubusercontent.com/juju35/ha-media-server-card/main/images/overseerr.png" alt="Seerr" height="16"> | [Seerr](https://www.home-assistant.io/integrations/overseerr/) (built in) | Pending, approved and available requests (Overseerr, Jellyseerr) |
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
 ### Via the Marketplace (recommended)
@@ -84,6 +87,7 @@ The Marketplace registers the dashboard resource for you: `/local/community/ha-m
    - URL: `/local/ha-media-server-card.js`
    - Type: **JavaScript Module**
 4. Clear your browser cache and refresh
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 
