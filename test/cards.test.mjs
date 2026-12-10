@@ -349,3 +349,13 @@ test("requests: the mini card's full view has the buttons; folded back, no popup
   const names = ed.children[0].schema.flatMap((s) => (s.schema ? s.schema.map((x) => x.name) : [s.name]));
   assert.ok(names.includes("requests_actions"));
 });
+
+test("card charter: no filled button, the collapse button under the popup's veil, 10 px tiles", () => {
+  const css = ms.cards["media-server-mini-card"].styles;
+  const rule = (sel) => css.match(new RegExp(`\\n\\s*${sel.replace(/[.*]/g, "\\$&")} \\{([^}]*)\\}`))?.[1] ?? "";
+  assert.doesNotMatch(rule(".mb"), /background: var\(--secondary-background-color/, "Cancel is outlined, not filled");
+  assert.match(rule(".mb"), /inset 0 0 0 1px/);
+  assert.match(css, /ha-card\.dialog-open \.banner \.zoom \{ z-index: 0; backdrop-filter: none;/);
+  assert.match(rule(".cn"), /border-radius: 10px/);
+  assert.match(rule(".box"), /border-radius: 10px/);
+});

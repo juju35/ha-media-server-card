@@ -593,7 +593,7 @@ class MediaServerCard extends RcCard {
     .subt { font-size: 12px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     :host([hide-title]) .head .tt { visibility: hidden; }
     .ctr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
-    .cn { all: unset; box-sizing: border-box; cursor: pointer; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 12px;
+    .cn { all: unset; box-sizing: border-box; cursor: pointer; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 10px;
           --t: var(--ms-play); background: var(--secondary-background-color, rgba(127,127,127,.08)); box-shadow: inset 0 0 0 1px transparent; }
     .cn.c-coming { --t: var(--ms-coming); } .cn.c-queue { --t: var(--ms-dl); } .cn.c-requests { --t: var(--ms-req); }
     .cn:hover { background: color-mix(in srgb, var(--t) 15%, var(--card-background-color, #fff)); }
@@ -603,7 +603,7 @@ class MediaServerCard extends RcCard {
     .cl ha-icon { --mdc-icon-size: 18px; color: var(--t); flex: none; }
     .cv { font-size: 26px; font-weight: 500; line-height: 1.1; color: var(--primary-text-color); }
     .cs { font-size: 12px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 15px; }
-    .box { margin-top: 10px; border-radius: 12px; padding: 10px 12px; background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+    .box { margin-top: 10px; border-radius: 10px; padding: 10px 12px; background: var(--secondary-background-color, rgba(127,127,127,.08)); }
     .box.empty, .empty { font-size: 13px; color: var(--secondary-text-color); }
     .bh { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--secondary-text-color); margin-bottom: 8px; }
     .bh span { display: inline-flex; align-items: center; gap: 6px; }
@@ -654,11 +654,15 @@ class MediaServerCard extends RcCard {
                   color: var(--rc-alert); background: color-mix(in srgb, var(--rc-alert) 14%, transparent); }
     .mbs { display: flex; justify-content: flex-end; gap: 8px; }
     .mb { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 14px; border-radius: 999px;
-          font-size: 13px; font-weight: 500; color: var(--primary-text-color); background: var(--secondary-background-color, rgba(127,127,127,.12)); }
+          font-size: 13px; font-weight: 500; color: var(--primary-text-color);
+          background: color-mix(in srgb, var(--primary-text-color, #212121) 4%, transparent); box-shadow: inset 0 0 0 1px var(--divider-color, rgba(127,127,127,.3)); }
     .mb.ok { padding-left: 10px; color: color-mix(in srgb, var(--rc-alert) 55%, var(--primary-text-color, #212121));
              background: color-mix(in srgb, var(--rc-alert) 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rc-alert) 45%, transparent); }
     .mb.ok ha-icon { --mdc-icon-size: 16px; color: var(--rc-alert); }
-    .mb:hover { background: color-mix(in srgb, var(--primary-text-color, #212121) 10%, transparent); }
+    .mb:hover { background: color-mix(in srgb, var(--primary-text-color, #212121) 9%, transparent); }
+    /* Under the popup's veil, the mini card's collapse button too: no frosted layer of its own (WebKit composites a
+       backdrop-filter above later siblings), out of reach until the popup closes. */
+    ha-card.dialog-open .banner .zoom { z-index: 0; backdrop-filter: none; -webkit-backdrop-filter: none; pointer-events: none; }
     .mb.ok:hover { background: color-mix(in srgb, var(--rc-alert) 16%, transparent); }
     .tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 10px; }
     .tb { all: unset; cursor: pointer; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--primary-text-color); }
