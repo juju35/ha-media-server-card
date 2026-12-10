@@ -420,7 +420,7 @@ class MediaServerCard extends RcCard {
       const tabs = MS_TABS.filter(([k]) => k !== "requests" || this._config.show_requests !== false)
         .map(([k, label]) => `<button class="tb${this._tab === k ? " on" : ""}" data-tab="${k}" data-k="tb-${k}" aria-pressed="${this._tab === k}">${rcEsc(this._t(label))}</button>`)
         .join("");
-      return `<div class="box"><div class="tabs" role="group">${tabs}<button class="tb back" data-tab="" data-k="tb-back" title="${rcEsc(this._t("back"))}" aria-label="${rcEsc(this._t("back"))}"><ha-icon icon="mdi:close"></ha-icon></button></div>${this._rows(this._tab, m)}</div>`;
+      return `<div class="box"><div class="tabs"><div class="tbs" role="group">${tabs}</div><button class="tb back" data-tab="" data-k="tb-back" title="${rcEsc(this._t("back"))}" aria-label="${rcEsc(this._t("back"))}"><ha-icon icon="mdi:close"></ha-icon></button></div>${this._rows(this._tab, m)}</div>`;
     }
     const playing = `<div class="box"><div class="bh"><span><ha-icon icon="mdi:play"></ha-icon>${rcEsc(this._t("now_playing"))}</span></div>${this._rows("playing", m)}</div>`;
     const queue = m.nQueue || m.disk ? `<div class="box"><div class="bh"><span><ha-icon icon="mdi:download"></ha-icon>${rcEsc(this._t("queue"))}</span>${m.disk ? `<span>${rcEsc(this._t("free", { v: m.disk }))}</span>` : ""}</div>${this._rows("queue", m)}</div>` : "";
@@ -460,6 +460,10 @@ class MediaServerCard extends RcCard {
         this._render();
       });
     for (const b of root.querySelectorAll(".ps[data-id]") || []) b.addEventListener("click", () => rcMoreInfo(this, b.dataset.id));
+    // A narrow card scrolls its tab list sideways: the open tab is brought into view (that list only, never the page).
+    const open = root.querySelector(".tb.on:not(.back)");
+    const list = open?.parentElement;
+    if (list && list.scrollWidth > list.clientWidth) list.scrollLeft = Math.max(0, open.offsetLeft - list.offsetLeft + open.offsetWidth - list.clientWidth);
     // Approve at once; decline after the confirmation popup.
     for (const b of root.querySelectorAll(".ra[data-act]") || [])
       b.addEventListener("click", (ev) => {
@@ -627,17 +631,17 @@ class MediaServerCard extends RcCard {
     .rq { flex: none; font-size: 11px; font-weight: 500; padding: 1px 8px; border-radius: 999px; color: color-mix(in srgb, var(--ms-req) 55%, var(--primary-text-color, #212121)); background: color-mix(in srgb, var(--ms-req) 14%, transparent); }
     .rq.approved { color: color-mix(in srgb, var(--rc-ok) 55%, var(--primary-text-color, #212121)); background: color-mix(in srgb, var(--rc-ok) 14%, transparent); }
     .rq.declined { color: color-mix(in srgb, var(--rc-alert) 55%, var(--primary-text-color, #212121)); background: color-mix(in srgb, var(--rc-alert) 14%, transparent); }
-    /* Buttons (tabs, Approve / Decline, the popup's): never filled (ha-* charter), the same on every ha-* card — a
+    /* Buttons (the tabs' cross, Approve / Decline, the popup's): never filled (ha-* charter), the same on every ha-* card — a
        see-through face with a 1 px outline at 18 % of the text colour at rest, a light accent tint on hover; the active
-       one (open tab, Approve, Decline, the popup's Decline) has its outline, icon and text in its accent. Border-box:
+       one (Approve, Decline, the popup's Decline) has its outline, icon and text in its accent. Border-box:
        the outline keeps their height. */
-    .tb, .ra, .mb { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    .tb.back, .ra, .mb { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
                     border-radius: 999px; font-weight: 500; white-space: nowrap; color: var(--primary-text-color); background: transparent;
                     border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); --a: var(--c, var(--primary-color)); }
-    .tb:hover, .ra:not([disabled]):hover, .mb:hover { background: color-mix(in srgb, var(--a) 8%, transparent); border-color: color-mix(in srgb, var(--a) 40%, transparent); }
-    .tb.on, .ra, .mb.ok { border-color: color-mix(in srgb, var(--a) 60%, transparent); color: color-mix(in srgb, var(--a) 40%, var(--primary-text-color, #212121)); }
-    .tb ha-icon, .ra ha-icon, .mb ha-icon { flex: none; --mdc-icon-size: 16px; }
-    .tb.on ha-icon, .ra ha-icon, .mb.ok ha-icon { color: var(--a); }
+    .tb.back:hover, .ra:not([disabled]):hover, .mb:hover { background: color-mix(in srgb, var(--a) 8%, transparent); border-color: color-mix(in srgb, var(--a) 40%, transparent); }
+    .ra, .mb.ok { border-color: color-mix(in srgb, var(--a) 60%, transparent); color: color-mix(in srgb, var(--a) 40%, var(--primary-text-color, #212121)); }
+    .tb.back ha-icon, .ra ha-icon, .mb ha-icon { flex: none; --mdc-icon-size: 16px; }
+    .ra ha-icon, .mb.ok ha-icon { color: var(--a); }
     .tb:focus-visible, .ra:focus-visible, .mb:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
     /* Approve (green) and Decline (red) on each pending request. */
     .ras { flex: none; display: inline-flex; gap: 6px; }
@@ -664,10 +668,18 @@ class MediaServerCard extends RcCard {
     /* Under the popup's veil, the mini card's collapse button too: no frosted layer of its own (WebKit composites a
        backdrop-filter above later siblings), out of reach until the popup closes. */
     ha-card.dialog-open .banner .zoom { z-index: 0; backdrop-filter: none; -webkit-backdrop-filter: none; pointer-events: none; }
-    /* Tabs: the open one in the card's colour. */
-    .tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 10px; }
-    .tb { min-height: 32px; padding: 0 11px; font-size: 13px; }
-    .tb.back { margin-left: auto; width: 32px; padding: 0; }
+    /* Tabs, as on the other ha-* cards with tabs (ha-zigbee-card, ha-bluetooth-card): plain text over a divider, no
+       face and no outline; the open one in the primary text colour, underlined in the card's colour. One line, scrolled
+       sideways when narrow; the cross (a button) stays at the end. */
+    .tabs { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; border-bottom: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+    .tbs { flex: 1 1 auto; min-width: 0; display: flex; gap: 18px; overflow-x: auto; scrollbar-width: none; }
+    .tbs::-webkit-scrollbar { display: none; }
+    .tb:not(.back) { all: unset; cursor: pointer; flex: none; white-space: nowrap; padding: 9px 0 7px; margin-bottom: -1px; font-size: 14px; font-weight: 500;
+                     color: var(--secondary-text-color); border-bottom: 2px solid transparent; }
+    .tb:not(.back):hover { color: var(--primary-text-color); }
+    .tb.on:not(.back) { color: var(--primary-text-color); border-bottom-color: var(--c); }
+    .tb:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    .tb.back { flex: none; margin-bottom: 4px; width: 32px; height: 32px; padding: 0; }
     .tb.back ha-icon { --mdc-icon-size: 18px; }
     @container (max-width: 300px) {
       .pl { grid-template-columns: minmax(0, 1fr); }

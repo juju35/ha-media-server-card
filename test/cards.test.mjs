@@ -352,12 +352,15 @@ test("requests: the mini card's full view has the buttons; folded back, no popup
 
 test("card charter: one outlined button style, no filled one, the collapse button under the popup's veil, 10 px tiles", () => {
   const css = ms.cards["media-server-mini-card"].styles;
-  const rule = (sel) => css.match(new RegExp(`\\n\\s*${sel.replace(/[.*]/g, "\\$&")} \\{([^}]*)\\}`))?.[1] ?? "";
+  const rule = (sel) => css.match(new RegExp(`\\n\\s*${sel.replace(/[.*()]/g, "\\$&")} \\{([^}]*)\\}`))?.[1] ?? "";
   // The ha-* reference button (ha-cover-card): see-through, 1 px outline at 18 % of the text colour, for every button.
-  const base = rule(".tb, .ra, .mb");
+  const base = rule(".tb.back, .ra, .mb");
   assert.match(base, /background: transparent;/);
   assert.match(base, /border: 1px solid color-mix\(in srgb, var\(--primary-text-color, #212121\) 18%, transparent\)/);
-  assert.match(rule(".tb.on, .ra, .mb.ok"), /var\(--a\) 60%/, "active: the outline in the accent");
+  assert.match(rule(".ra, .mb.ok"), /var\(--a\) 60%/, "active: the outline in the accent");
+  // Tabs as on the other ha-* cards: no face, no outline; the open one underlined in the card's colour.
+  assert.match(rule(".tb:not(.back)"), /border-bottom: 2px solid transparent/);
+  assert.match(rule(".tb.on:not(.back)"), /border-bottom-color: var\(--c\)/);
   assert.doesNotMatch(css, /\.(tb|ra|mb)[^{]*\{[^}]*background: (var\(--secondary-background-color|color-mix\(in srgb, var\(--[a-z-]+\) 1[0-9]%)/, "no filled button");
   assert.match(css, /ha-card\.dialog-open \.banner \.zoom \{ z-index: 0; backdrop-filter: none;/);
   assert.match(rule(".cn"), /border-radius: 10px/);
