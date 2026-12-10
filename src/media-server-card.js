@@ -19,6 +19,8 @@ const MS_LOOP = 3;
 const MS_REFRESH = 5 * 60 * 1000;
 const MS_DEBOUNCE = 2000;
 const MS_RETRY = 15 * 60 * 1000;
+// A request id the buttons can carry in data-rid and a selector (Seerr's are numbers).
+const MS_RID = /^[\w-]{1,64}$/;
 
 // ── Banner ───────────────────────────────────────────────────────────────────
 // The illustrated header's scene: 200 × 80, drawn to the banner's right edge. A living room: the television on its
@@ -77,7 +79,7 @@ const msPlacePill = (head, row, ground) => {
 class MediaServerCard extends RcCard {
   static tag = "media-server-card";
   static i18n = MS_I18N;
-  static defaults = { illustration: true, illustration_theme: "auto", show_subtitle: true, show_requests: true, animations: true, max_items: 4 };
+  static defaults = { illustration: true, illustration_theme: "auto", show_subtitle: true, show_requests: true, requests_actions: false, animations: true, max_items: 4 };
 
   static getStubConfig() {
     return {};
@@ -90,6 +92,11 @@ class MediaServerCard extends RcCard {
   connectedCallback() {
     super.connectedCallback?.();
     this._timer ??= setInterval(() => this._fetch(), MS_REFRESH);
+    // A click elsewhere on the page closes the confirmation popup (as Cancel).
+    this._outside ??= watchOutside(this, (ev) => {
+      if (this._confirm && rcOutside(this, ev)) this._closeConfirm(false);
+    });
+    this._outside.on();
     // A new width: the status pill is fitted again (in the next frame, and only for a new width).
     if (typeof ResizeObserver !== "function") return;
     this._resize ??= new ResizeObserver((entries) => {
@@ -111,8 +118,11 @@ class MediaServerCard extends RcCard {
     this._resize?.disconnect();
     this._fitWidth = undefined;
     if (this._fitFrame) cancelAnimationFrame(this._fitFrame);
-    // Left (another view): back to the overview.
+    // Left (another view): back to the overview, the confirmation popup closed.
     this._tab = null;
+    this._outside?.off();
+    this._confirm = null;
+    window.removeEventListener("keydown", this._onConfirmKey);
   }
 
   // The lists from the integrations' actions (with return_response), for the platforms found, all at once. A second
@@ -125,6 +135,7 @@ class MediaServerCard extends RcCard {
       return;
     }
     this._busy = true;
+    const started = Date.now();
     const lists = { coming: [], queue: [], requests: [] };
     let any = false;
     try {
@@ -143,6 +154,8 @@ class MediaServerCard extends RcCard {
     }
     this._lists = any ? lists : null;
     this._listsAt = Date.now();
+    // A request approved or declined before this fetch started is no longer pending in its answer: its row goes.
+    for (const [rid, done] of Object.entries(this._acted || {})) if (done.at <= started) delete this._acted[rid];
     this._sig = null;
     this._render();
     if (this._again) {
@@ -392,8 +405,11 @@ class MediaServerCard extends RcCard {
         if (kind === "queue")
           return `<div class="qi"><span class="tl">${rcEsc(title)}</span><span class="pc">${x.progress == null ? "" : this._pct(x.progress)}</span>${this._bar(x.progress, " dl")}</div>`;
         if (kind === "coming") return `<div class="ci">${this._thumb(x.title)}<span class="pt2"><span class="tl">${rcEsc(title)}</span><span class="sb">${rcEsc([x.episode, MS_NAMES[x.app]].filter(Boolean).join(" · "))}</span></span><span class="wh">${rcEsc(this._when(x.date))}</span></div>`;
-        const st = x.status && this._t(`req_${x.status}`) !== `req_${x.status}` ? this._t(`req_${x.status}`) : this._t("req_pending");
-        return `<div class="ci">${this._thumb(x.title)}<span class="pt2"><span class="tl">${rcEsc(title)}</span><span class="sb">${rcEsc(x.user ? this._t("by", { u: x.user }) : "")}</span></span><span class="rq">${rcEsc(st)}</span></div>`;
+        const rid = x.id == null ? "" : String(x.id);
+        const done = this._acted?.[rid]?.status;
+        const st = done ? this._t(`req_${done}`) : x.status && this._t(`req_${x.status}`) !== `req_${x.status}` ? this._t(`req_${x.status}`) : this._t("req_pending");
+        const acts = !done && MS_RID.test(rid) ? this._reqButtons(rid, title) : "";
+        return `<div class="ci">${this._thumb(x.title)}<span class="pt2"><span class="tl">${rcEsc(title)}</span><span class="sb">${rcEsc(x.user ? this._t("by", { u: x.user }) : "")}</span></span>${acts || `<span class="rq${done ? ` ${done}` : ""}">${rcEsc(st)}</span>`}</div>`;
       })
       .join("")}</div>`;
   }
@@ -414,7 +430,7 @@ class MediaServerCard extends RcCard {
   _draw(m) {
     const c = this._config;
     const status = this._status(m);
-    if (!this._changed([m, this._tab, this._night(), this._dark()])) return;
+    if (!this._changed([m, this._tab, this._night(), this._dark(), this._confirm, this._acting, this._acted])) return;
     const sub = c.show_subtitle !== false && m.sub ? `<div class="subt">${rcEsc(m.sub)}</div>` : "";
     const head =
       c.illustration !== false
@@ -429,7 +445,7 @@ class MediaServerCard extends RcCard {
       this._fitPill();
       return;
     }
-    this._paint(m.state, head + this._counters(m) + this._panel(m), "", dk);
+    this._paint(m.state, head + this._counters(m) + this._panel(m), "", `${dk}${this._confirm ? " dialog-open" : ""}`);
     this._fitPill();
   }
 
@@ -444,6 +460,127 @@ class MediaServerCard extends RcCard {
         this._render();
       });
     for (const b of root.querySelectorAll(".ps[data-id]") || []) b.addEventListener("click", () => rcMoreInfo(this, b.dataset.id));
+    // Approve at once; decline after the confirmation popup.
+    for (const b of root.querySelectorAll(".ra[data-act]") || [])
+      b.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const req = this._request(b.dataset.rid);
+        if (!req || this._acting?.[b.dataset.rid]) return;
+        if (b.dataset.act === "decline") this._openConfirm(req);
+        else this._act("approve", req);
+      });
+    const backdrop = root.querySelector(".backdrop");
+    backdrop?.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const act = ev.target?.closest?.("[data-confirm]")?.dataset.confirm;
+      if (act === "ok") {
+        const req = this._request(this._confirm?.rid);
+        this._closeConfirm();
+        if (req) this._act("decline", req);
+      } else if (act === "cancel" || ev.target === backdrop) this._closeConfirm();
+    });
+  }
+
+  // ── Approve / decline (requests_actions) ──
+  // The action of `approve` or `decline` when it is set (YAML: approve_action, decline_action), else null.
+  _reqAction(kind) {
+    const a = this._config.requests_actions ? this._config[`${kind}_action`] : null;
+    return a && typeof a === "object" && a.action && a.action !== "none" ? a : null;
+  }
+
+  // A pending request's buttons, for the actions that are set: green Approve, red Decline (outlined, never filled).
+  // While its action runs, the button pressed spins and both wait.
+  _reqButtons(rid, title) {
+    const busy = this._acting?.[rid];
+    const btn = (kind, icon) => {
+      if (!this._reqAction(kind)) return "";
+      const label = this._t(kind);
+      const aria = this._t(`${kind}_title`, { t: title });
+      return `<button class="ra ${kind}${busy === kind ? " busy" : ""}" data-act="${kind}" data-rid="${rid}" data-k="${kind}-${rid}" title="${rcEsc(aria)}" aria-label="${rcEsc(aria)}"${busy ? ` disabled${busy === kind ? ' aria-busy="true"' : ""}` : ""}><ha-icon icon="${busy === kind ? "mdi:loading" : icon}"></ha-icon><span class="rl">${rcEsc(label)}</span></button>`;
+    };
+    const out = btn("approve", "mdi:check") + btn("decline", "mdi:close");
+    return out ? `<span class="ras">${out}</span>` : "";
+  }
+
+  _request(rid) {
+    return rid ? (this._items?.requests || []).find((x) => x.id != null && String(x.id) === rid) : undefined;
+  }
+
+  // Runs the action with the request's id, title, type and who asked as its data (a script's variables, a
+  // rest_command's template variables): perform-action (or call-service) is awaited, its failure shown in a toast;
+  // any other action goes to Home Assistant's action handler. Done, the row says so until the list is fetched again.
+  async _act(kind, req) {
+    const a = this._reqAction(kind);
+    const rid = String(req.id);
+    if (!a || this._acting?.[rid]) return;
+    const vars = { request_id: req.id, media_title: req.title, media_type: req.type || "", requested_by: req.user || "" };
+    this._acting = { ...this._acting, [rid]: kind };
+    this._sig = null;
+    this._render();
+    try {
+      if (a.action === "perform-action" || a.action === "call-service") {
+        const [domain, service] = String(a.perform_action ?? a.service ?? "").split(".");
+        if (!domain || !service) throw new Error("perform_action");
+        // notifyOnError false: the card's own toast says which request failed.
+        await this._hass.callService(domain, service, { ...(a.data ?? a.service_data ?? {}), ...vars }, a.target, false);
+      } else {
+        this.dispatchEvent(new CustomEvent("hass-action", { bubbles: true, composed: true, detail: { config: { tap_action: a, ...vars }, action: "tap" } }));
+      }
+      this._acted = { ...this._acted, [rid]: { status: kind === "approve" ? "approved" : "declined", at: Date.now() } };
+      clearTimeout(this._soon);
+      this._soon = setTimeout(() => {
+        this._soon = undefined;
+        this._fetch();
+      }, MS_DEBOUNCE);
+    } catch (err) {
+      const message = this._t(`${kind}_failed`, { t: req.title, e: err?.message || err?.code || String(err) });
+      this.dispatchEvent(new CustomEvent("hass-notification", { bubbles: true, composed: true, detail: { message } }));
+    } finally {
+      const { [rid]: _, ...rest } = this._acting || {};
+      this._acting = rest;
+      this._sig = null;
+      this._render();
+    }
+  }
+
+  // The confirmation before declining, at the top of the card: Cancel, Escape, the backdrop or a click elsewhere
+  // close it without acting. Tab stays on its two buttons.
+  _openConfirm(req) {
+    this._confirm = { rid: String(req.id), title: [req.title, this._ep(req)].filter(Boolean).join(" "), user: req.user || "" };
+    this._onConfirmKey ??= (ev) => {
+      if (!this._confirm) return;
+      if (ev.key === "Escape") {
+        ev.stopPropagation();
+        this._closeConfirm();
+      } else if (ev.key === "Tab") {
+        const btns = [...(this.shadowRoot.querySelectorAll(".modal .mb") || [])];
+        if (!btns.length) return;
+        ev.preventDefault();
+        const i = btns.indexOf(this.shadowRoot.activeElement);
+        btns[(i + (ev.shiftKey ? -1 : 1) + btns.length) % btns.length].focus({ preventScroll: true });
+      }
+    };
+    window.addEventListener("keydown", this._onConfirmKey);
+    this._sig = null;
+    this._render();
+    // The keyboard lands on Decline; no focus ring after a tap.
+    if (this._byPointer === false) this.shadowRoot.querySelector(".modal .mb.ok")?.focus?.({ preventScroll: true });
+  }
+
+  _closeConfirm(restoreFocus = true) {
+    const rid = this._confirm?.rid;
+    this._confirm = null;
+    window.removeEventListener("keydown", this._onConfirmKey);
+    this._sig = null;
+    this._render();
+    if (restoreFocus && rid && !this._byPointer) this.shadowRoot.querySelector(`[data-k="decline-${rid}"]`)?.focus?.({ preventScroll: true });
+  }
+
+  _afterGrid() {
+    const c = this._confirm;
+    if (!c) return "";
+    const msg = this._t(c.user ? "decline_confirm_by" : "decline_confirm", { t: c.title, u: c.user });
+    return `<div class="backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="ms-confirm"><div class="mh"><ha-icon icon="mdi:account-cancel"></ha-icon><span id="ms-confirm">${rcEsc(msg)}</span></div><div class="mbs"><button type="button" class="mb" data-confirm="cancel">${rcEsc(this._t("cancel"))}</button><button type="button" class="mb ok" data-confirm="ok"><ha-icon icon="mdi:close"></ha-icon>${rcEsc(this._t("decline"))}</button></div></div></div>`;
   }
 
   static styles = `
@@ -488,6 +625,41 @@ class MediaServerCard extends RcCard {
     .ci .th { width: 28px; height: 40px; border-radius: 6px; }
     .wh { flex: none; font-size: 12px; color: var(--secondary-text-color); white-space: nowrap; }
     .rq { flex: none; font-size: 11px; font-weight: 500; padding: 1px 8px; border-radius: 999px; color: color-mix(in srgb, var(--ms-req) 55%, var(--primary-text-color, #212121)); background: color-mix(in srgb, var(--ms-req) 14%, transparent); }
+    .rq.approved { color: color-mix(in srgb, var(--rc-ok) 55%, var(--primary-text-color, #212121)); background: color-mix(in srgb, var(--rc-ok) 14%, transparent); }
+    .rq.declined { color: color-mix(in srgb, var(--rc-alert) 55%, var(--primary-text-color, #212121)); background: color-mix(in srgb, var(--rc-alert) 14%, transparent); }
+    /* Approve / decline: smoked-glass outlined buttons, the icon in the accent (green, red), never filled. */
+    .ras { flex: none; display: inline-flex; gap: 6px; }
+    .ra { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 10px 0 8px;
+          border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; --a: var(--rc-ok);
+          color: color-mix(in srgb, var(--a) 55%, var(--primary-text-color, #212121));
+          background: color-mix(in srgb, var(--a) 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--a) 45%, transparent); }
+    .ra.decline { --a: var(--rc-alert); }
+    .ra ha-icon { --mdc-icon-size: 16px; color: var(--a); flex: none; }
+    .ra:hover:not([disabled]) { background: color-mix(in srgb, var(--a) 16%, transparent); }
+    .ra:focus-visible, .mb:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    .ra[disabled] { cursor: default; opacity: .55; }
+    .ra.busy { opacity: 1; }
+    .ra.busy ha-icon { animation: ms-spin 1s linear infinite; }
+    @keyframes ms-spin { to { transform: rotate(360deg); } }
+    /* Narrow card: the buttons keep their icon alone (the label stays in title and aria-label). */
+    @container (max-width: 400px) { .ra { width: 30px; padding: 0; justify-content: center; } .ra .rl { display: none; } }
+    /* The confirmation popup, at the top of the card over a backdrop (never centred: a long card keeps it in view). */
+    ha-card.dialog-open { position: relative; min-height: 150px; }
+    .backdrop { position: absolute; inset: 0; z-index: 9; display: flex; align-items: flex-start; justify-content: center; padding-top: 12px;
+                box-sizing: border-box; background: rgba(0,0,0,.45); border-radius: inherit; }
+    .modal { width: min(92%, 340px); box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: 14px;
+             background: var(--card-background-color, #fff); color: var(--primary-text-color); box-shadow: 0 8px 30px rgba(0,0,0,.4); }
+    .mh { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.4; }
+    .mh ha-icon { --mdc-icon-size: 20px; flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%;
+                  color: var(--rc-alert); background: color-mix(in srgb, var(--rc-alert) 14%, transparent); }
+    .mbs { display: flex; justify-content: flex-end; gap: 8px; }
+    .mb { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 14px; border-radius: 999px;
+          font-size: 13px; font-weight: 500; color: var(--primary-text-color); background: var(--secondary-background-color, rgba(127,127,127,.12)); }
+    .mb.ok { padding-left: 10px; color: color-mix(in srgb, var(--rc-alert) 55%, var(--primary-text-color, #212121));
+             background: color-mix(in srgb, var(--rc-alert) 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rc-alert) 45%, transparent); }
+    .mb.ok ha-icon { --mdc-icon-size: 16px; color: var(--rc-alert); }
+    .mb:hover { background: color-mix(in srgb, var(--primary-text-color, #212121) 10%, transparent); }
+    .mb.ok:hover { background: color-mix(in srgb, var(--rc-alert) 16%, transparent); }
     .tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 10px; }
     .tb { all: unset; cursor: pointer; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--primary-text-color); }
     .tb:hover { background: color-mix(in srgb, var(--c) 10%, transparent); }
@@ -582,12 +754,12 @@ const msSchema = (booleans) => (lang) => [
   ...rcAdvanced(MS_I18N, lang, "entities", "language"),
 ];
 
-const MS_HELPERS = ["title", "players", "max_items", "zoom", "entities", "language"];
+const MS_HELPERS = ["title", "players", "max_items", "requests_actions", "zoom", "entities", "language"];
 
 const MediaServerCardEditor = rcEditor({
   card: MediaServerCard,
   helpers: MS_HELPERS,
-  schema: msSchema(["show_title", "show_subtitle", "illustration", "show_requests", "animations"]),
+  schema: msSchema(["show_title", "show_subtitle", "illustration", "show_requests", "requests_actions", "animations"]),
 });
 
 rcRegister(MediaServerCard, MediaServerCardEditor, "Media Server Card", "What the media server is doing: streams, coming up, downloads and requests from Jellyfin, Plex, Emby, Tautulli, the *arr apps and Seerr");
@@ -601,6 +773,11 @@ class MediaServerMiniCard extends rcMini(MediaServerCard, "media-server-mini-car
   }
 
   _drawMini(m) {
+    // Folded back: no confirmation left open for the full card's next zoom.
+    if (this._confirm) {
+      this._confirm = null;
+      window.removeEventListener("keydown", this._onConfirmKey);
+    }
     const night = this._night();
     const next = m.coming[0];
     if (!this._changed(["mini", m.state, m.streams, m.playing, next?.title, next?.date, night, this._dark()])) return;
@@ -623,7 +800,7 @@ class MediaServerMiniCard extends rcMini(MediaServerCard, "media-server-mini-car
 const MediaServerMiniCardEditor = rcEditor({
   card: MediaServerMiniCard,
   helpers: MS_HELPERS,
-  schema: msSchema(["show_title", "show_subtitle", "illustration", "show_requests", "animations", "zoom"]),
+  schema: msSchema(["show_title", "show_subtitle", "illustration", "show_requests", "requests_actions", "animations", "zoom"]),
 });
 
 rcRegister(MediaServerMiniCard, MediaServerMiniCardEditor, "Media Server Mini Card", "The media server on two lines: what plays and what comes next, with a zoom to the full card");

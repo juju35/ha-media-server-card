@@ -111,10 +111,10 @@ export const openServedPage = async (browser, { theme, width, icons = {}, script
   return page;
 };
 
-// Creates the card in the page, with `open` (a selector) clicked once rendered.
+// Creates the card in the page, with `open` (a selector, or a list of selectors clicked in turn) clicked once rendered.
 export const mountCard = (page, { tag, hass, config, dark = false, open = null }) =>
   page.evaluate(
-    ({ tag, hass, config, dark, open }) => {
+    async ({ tag, hass, config, dark, open }) => {
       const el = document.createElement(tag);
       el.setConfig({ type: `custom:${tag}`, ...config });
       el.hass = {
@@ -126,7 +126,15 @@ export const mountCard = (page, { tag, hass, config, dark = false, open = null }
       };
       document.getElementById("root").appendChild(el);
       // A mouse click (detail 1), not a keyboard one: no focus ring left in the shot.
-      if (open) el.shadowRoot.querySelector(open).dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1 }));
+      // Each selector waited for (up to 2 s): what it opens may come with the lists, fetched after the first render.
+      for (const sel of [].concat(open || [])) {
+        let node = el.shadowRoot.querySelector(sel);
+        for (let i = 0; !node && i < 100; i++) {
+          await new Promise((r) => setTimeout(r, 20));
+          node = el.shadowRoot.querySelector(sel);
+        }
+        node.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1 }));
+      }
     },
     { tag, hass, config, dark, open },
   );

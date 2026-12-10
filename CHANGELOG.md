@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0 - 2026-12-10
+
+### Features
+- Requests: optional **Approve** / **Decline** buttons on each pending Seerr request (`requests_actions`, off by default), running your own `approve_action` / `decline_action` (a script or a `rest_command`) with the request's `request_id`, `media_title`, `media_type` and `requested_by`. Decline asks first in a popup at the top of the card; the button spins while the call runs; a failure shows in a toast. Also in the mini card's full view (#17).
+
 ## 1.0.4 - 2026-11-27
 
 ### Fixes

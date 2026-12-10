@@ -113,7 +113,9 @@ export const msItems = (resp, kind) => {
       left: Number.isFinite(left) ? left : null,
       status: typeof o.status === "string" ? o.status.toLowerCase() : typeof o.status === "number" ? ["", "pending", "approved", "declined", "failed", "completed"][o.status] || "" : "",
       user: typeof user === "string" ? user : "",
-      type: o.media_type ?? o.type ?? o.mediaType ?? "",
+      type: o.media_type ?? o.type ?? o.mediaType ?? (typeof o.media === "object" ? (o.media?.media_type ?? o.media?.mediaType) : undefined) ?? "",
+      // The record's own id (a Seerr request's, which the approve / decline actions receive).
+      id: typeof o.id === "number" || (typeof o.id === "string" && o.id) ? o.id : null,
       kind,
     });
     return true;
