@@ -598,7 +598,7 @@ class MediaServerCard extends RcCard {
     .cn.c-coming { --t: var(--ms-coming); } .cn.c-queue { --t: var(--ms-dl); } .cn.c-requests { --t: var(--ms-req); }
     .cn:hover { background: color-mix(in srgb, var(--t) 15%, var(--card-background-color, #fff)); }
     .cn.on { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--t) 70%, transparent); }
-    .cn:focus-visible, .tb:focus-visible, .ps:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    .cn:focus-visible, .ps:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
     .cl { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .cl ha-icon { --mdc-icon-size: 18px; color: var(--t); flex: none; }
     .cv { font-size: 26px; font-weight: 500; line-height: 1.1; color: var(--primary-text-color); }
@@ -627,22 +627,28 @@ class MediaServerCard extends RcCard {
     .rq { flex: none; font-size: 11px; font-weight: 500; padding: 1px 8px; border-radius: 999px; color: color-mix(in srgb, var(--ms-req) 55%, var(--primary-text-color, #212121)); background: color-mix(in srgb, var(--ms-req) 14%, transparent); }
     .rq.approved { color: color-mix(in srgb, var(--rc-ok) 55%, var(--primary-text-color, #212121)); background: color-mix(in srgb, var(--rc-ok) 14%, transparent); }
     .rq.declined { color: color-mix(in srgb, var(--rc-alert) 55%, var(--primary-text-color, #212121)); background: color-mix(in srgb, var(--rc-alert) 14%, transparent); }
-    /* Approve / decline: smoked-glass outlined buttons, the icon in the accent (green, red), never filled. */
+    /* Buttons (tabs, Approve / Decline, the popup's): never filled (ha-* charter), the same on every ha-* card — a
+       see-through face with a 1 px outline at 18 % of the text colour at rest, a light accent tint on hover; the active
+       one (open tab, Approve, Decline, the popup's Decline) has its outline, icon and text in its accent. Border-box:
+       the outline keeps their height. */
+    .tb, .ra, .mb { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+                    border-radius: 999px; font-weight: 500; white-space: nowrap; color: var(--primary-text-color); background: transparent;
+                    border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); --a: var(--c, var(--primary-color)); }
+    .tb:hover, .ra:not([disabled]):hover, .mb:hover { background: color-mix(in srgb, var(--a) 8%, transparent); border-color: color-mix(in srgb, var(--a) 40%, transparent); }
+    .tb.on, .ra, .mb.ok { border-color: color-mix(in srgb, var(--a) 60%, transparent); color: color-mix(in srgb, var(--a) 40%, var(--primary-text-color, #212121)); }
+    .tb ha-icon, .ra ha-icon, .mb ha-icon { flex: none; --mdc-icon-size: 16px; }
+    .tb.on ha-icon, .ra ha-icon, .mb.ok ha-icon { color: var(--a); }
+    .tb:focus-visible, .ra:focus-visible, .mb:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    /* Approve (green) and Decline (red) on each pending request. */
     .ras { flex: none; display: inline-flex; gap: 6px; }
-    .ra { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 10px 0 8px;
-          border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; --a: var(--rc-ok);
-          color: color-mix(in srgb, var(--a) 55%, var(--primary-text-color, #212121));
-          background: color-mix(in srgb, var(--a) 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--a) 45%, transparent); }
-    .ra.decline { --a: var(--rc-alert); }
-    .ra ha-icon { --mdc-icon-size: 16px; color: var(--a); flex: none; }
-    .ra:hover:not([disabled]) { background: color-mix(in srgb, var(--a) 16%, transparent); }
-    .ra:focus-visible, .mb:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
-    .ra[disabled] { cursor: default; opacity: .55; }
+    .ra { height: 30px; padding: 0 9px 0 7px; font-size: 12px; --a: var(--rc-ok); }
+    .ra.decline, .mb.ok { --a: var(--rc-alert); }
+    .ra[disabled] { cursor: default; opacity: .45; }
     .ra.busy { opacity: 1; }
     .ra.busy ha-icon { animation: ms-spin 1s linear infinite; }
     @keyframes ms-spin { to { transform: rotate(360deg); } }
     /* Narrow card: the buttons keep their icon alone (the label stays in title and aria-label). */
-    @container (max-width: 400px) { .ra { width: 30px; padding: 0; justify-content: center; } .ra .rl { display: none; } }
+    @container (max-width: 400px) { .ra { width: 30px; padding: 0; } .ra .rl { display: none; } }
     /* The confirmation popup, at the top of the card over a backdrop (never centred: a long card keeps it in view). */
     ha-card.dialog-open { position: relative; min-height: 150px; }
     .backdrop { position: absolute; inset: 0; z-index: 9; display: flex; align-items: flex-start; justify-content: center; padding-top: 12px;
@@ -653,22 +659,15 @@ class MediaServerCard extends RcCard {
     .mh ha-icon { --mdc-icon-size: 20px; flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%;
                   color: var(--rc-alert); background: color-mix(in srgb, var(--rc-alert) 14%, transparent); }
     .mbs { display: flex; justify-content: flex-end; gap: 8px; }
-    .mb { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 14px; border-radius: 999px;
-          font-size: 13px; font-weight: 500; color: var(--primary-text-color);
-          background: color-mix(in srgb, var(--primary-text-color, #212121) 4%, transparent); box-shadow: inset 0 0 0 1px var(--divider-color, rgba(127,127,127,.3)); }
-    .mb.ok { padding-left: 10px; color: color-mix(in srgb, var(--rc-alert) 55%, var(--primary-text-color, #212121));
-             background: color-mix(in srgb, var(--rc-alert) 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rc-alert) 45%, transparent); }
-    .mb.ok ha-icon { --mdc-icon-size: 16px; color: var(--rc-alert); }
-    .mb:hover { background: color-mix(in srgb, var(--primary-text-color, #212121) 9%, transparent); }
+    .mb { height: 32px; padding: 0 13px; font-size: 13px; }
+    .mb.ok { padding-left: 9px; }
     /* Under the popup's veil, the mini card's collapse button too: no frosted layer of its own (WebKit composites a
        backdrop-filter above later siblings), out of reach until the popup closes. */
     ha-card.dialog-open .banner .zoom { z-index: 0; backdrop-filter: none; -webkit-backdrop-filter: none; pointer-events: none; }
-    .mb.ok:hover { background: color-mix(in srgb, var(--rc-alert) 16%, transparent); }
+    /* Tabs: the open one in the card's colour. */
     .tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 10px; }
-    .tb { all: unset; cursor: pointer; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--primary-text-color); }
-    .tb:hover { background: color-mix(in srgb, var(--c) 10%, transparent); }
-    .tb.on { color: color-mix(in srgb, var(--c) 55%, var(--primary-text-color, #212121)); background: color-mix(in srgb, var(--c) 16%, transparent); }
-    .tb.back { margin-left: auto; width: 32px; padding: 0; justify-content: center; }
+    .tb { min-height: 32px; padding: 0 11px; font-size: 13px; }
+    .tb.back { margin-left: auto; width: 32px; padding: 0; }
     .tb.back ha-icon { --mdc-icon-size: 18px; }
     @container (max-width: 300px) {
       .pl { grid-template-columns: minmax(0, 1fr); }

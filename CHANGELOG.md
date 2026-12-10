@@ -6,7 +6,7 @@
 - Requests: optional **Approve** / **Decline** buttons on each pending Seerr request (`requests_actions`, off by default), running your own `approve_action` / `decline_action` (a script or a `rest_command`) with the request's `request_id`, `media_title`, `media_type` and `requested_by`. Decline asks first in a popup at the top of the card; the button spins while the call runs; a failure shows in a toast. Also in the mini card's full view (#17).
 
 ### Fixes
-- Card charter: the confirmation popup's Cancel button is outlined (smoked glass), never filled; the mini card's collapse button goes under the popup's veil (its frosted layer no longer shows above it, WebKit included); the counters and the list panel have the 10 px tile radius.
+- Card charter: every button (tabs, Approve / Decline, the popup's Cancel and Decline) takes the outlined style shared by the ha-* cards — see-through, 1 px outline at 18 % of the text colour, accent tint on hover, the active one's outline, icon and text in its accent — never filled; the mini card's collapse button goes under the popup's veil (its frosted layer no longer shows above it, WebKit included); the counters and the list panel have the 10 px tile radius.
 
 ## 1.0.4 - 2026-11-27
 
