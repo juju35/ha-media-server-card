@@ -366,3 +366,30 @@ test("card charter: one outlined button style, no filled one, the collapse butto
   assert.match(rule(".cn"), /border-radius: 10px/);
   assert.match(rule(".box"), /border-radius: 10px/);
 });
+
+test("the editor takes the texts of its language once they are in, in the same language", () => {
+  const ed = new (ms.customElements.get("media-server-card-editor"))();
+  const config = { type: "custom:media-server-card", language: "fr" };
+  ed.setConfig(config);
+  ed.hass = makeHass();
+  const form = ed.children[0];
+  const before = form.schema;
+  const label = form.computeLabel;
+  ed.setConfig(config);
+  assert.equal(form.schema, before, "nothing new: the same schema");
+  // The French file comes in (scripts/i18n-split.mjs fills the table): the labels and the options are drawn again.
+  const fr = ms.MS_I18N.fr;
+  const saved = [fr.ed_title, fr.ed_theme_auto];
+  fr.ed_title = "Titre (chargé)";
+  fr.ed_theme_auto = "Auto (chargé)";
+  try {
+    ed.setConfig(config);
+    assert.notEqual(form.schema, before);
+    assert.notEqual(form.computeLabel, label, "a new computeLabel redraws the labels");
+    assert.equal(form.computeLabel({ name: "title" }), "Titre (chargé)");
+    const theme = form.schema.find((f) => f.name === "illustration_theme");
+    assert.equal(theme.selector.select.options[0].label, "Auto (chargé)");
+  } finally {
+    [fr.ed_title, fr.ed_theme_auto] = saved;
+  }
+});

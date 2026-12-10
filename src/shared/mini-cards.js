@@ -184,7 +184,6 @@ export const rcEditor = ({ card, helpers, schema, autos = {} }) => {
       this._lang = lang;
       if (!this._form) {
         this._form = document.createElement("ha-form");
-        this._form.computeLabel = (s) => rcT(i18n, this._lang, `ed_${s.name}`);
         this._form.computeHelper = (s) =>
           helpers.includes(s.name) ? rcT(i18n, this._lang, `ed_${s.name}_helper`) : undefined;
         this._form.addEventListener("value-changed", (ev) => {
@@ -203,8 +202,7 @@ export const rcEditor = ({ card, helpers, schema, autos = {} }) => {
         this.appendChild(this._form);
       }
       this._form.hass = this._hass;
-      // A new data or schema object re-renders the whole form, and the schema runs the card's discovery:
-      // both only change with the config, the language or the registries.
+      // A new data or schema object re-renders the whole form: the data only changes with the config.
       const memo = (this._memo ||= {});
       const h = this._hass;
       this._form.data = rcMemo(memo, "data", [this._config, h.areas], () => {
@@ -213,9 +211,18 @@ export const rcEditor = ({ card, helpers, schema, autos = {} }) => {
         for (const [k, auto] of Object.entries(autos)) data[k] ??= auto(h, this._config);
         return data;
       });
-      this._form.schema = rcMemo(memo, "schema", [lang, this._config, h.entities, h.devices, h.areas], () =>
-        schema(lang, h, this._config),
-      );
+      // The schema and its labels, set again when they change, the translated texts included: the same language
+      // reads other texts once its file is in (scripts/i18n-split.mjs), and the form only redraws its labels for a new
+      // schema or a new computeLabel.
+      // Built at each update (a short list, no discovery), set on the form only when it reads differently.
+      const form = schema(lang, h, this._config);
+      const names = form.flatMap((f) => [f.name, ...(f.schema || []).map((x) => x.name)]);
+      const key = JSON.stringify([lang, form, names.map((n) => rcT(i18n, lang, `ed_${n}`))]);
+      if (key !== this._schemaKey) {
+        this._schemaKey = key;
+        this._form.computeLabel = (s) => rcT(i18n, this._lang, `ed_${s.name}`);
+        this._form.schema = form;
+      }
     }
   };
 };
