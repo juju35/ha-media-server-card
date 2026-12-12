@@ -29,6 +29,13 @@ export const MS_ACTIONS = [
   ["overseerr", "get_requests", "requests"],
 ];
 
+// The days Sonarr's upcoming episodes are read ahead (its action's `days`, 1 to 30; Home Assistant's default is 1).
+export const MS_UPCOMING_DAYS = 7;
+export const msDays = (v) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && v !== null && v !== "" ? Math.max(1, Math.min(30, n)) : MS_UPCOMING_DAYS;
+};
+
 export const msNum = (st) => {
   if (!st || ["unavailable", "unknown", ""].includes(st.state)) return null;
   const v = Number(st.state);

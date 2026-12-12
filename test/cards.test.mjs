@@ -93,6 +93,19 @@ test("full card: counters, what is playing, the queue, the lists from the action
   assert.match(html, /<span class="pc">74%<\/span>/);
 });
 
+test("Sonarr's upcoming episodes: 7 days ahead by default, upcoming_days from 1 to 30 (#20)", async () => {
+  const days = async (config) => {
+    const hass = makeHass();
+    await make("media-server-card", config, hass);
+    const up = (d) => hass.ws.find((w) => w.type === "call_service" && w.domain === d && w.service === "get_upcoming")?.service_data;
+    return [up("sonarr").days, "days" in (up("radarr") || {})];
+  };
+  assert.deepEqual(await days({}), [7, false], "Home Assistant's one day is often empty; only Sonarr's action takes days");
+  assert.deepEqual(await days({ upcoming_days: 14 }), [14, false]);
+  assert.deepEqual(await days({ upcoming_days: 90 }), [30, false]);
+  assert.deepEqual(await days({ upcoming_days: 0 }), [1, false]);
+});
+
 test("lists: the config entry from hass.devices, never the admin-only entity registry", async () => {
   const hass = makeHass();
   const card = await make("media-server-card", {}, hass);

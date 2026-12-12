@@ -184,7 +184,9 @@ class MediaServerCard extends RcCard {
   // kept and it is tried at the next fetch.
   async _call(h, domain, service) {
     const key = `${domain}.${service}`;
-    const call = (w) => h.callWS({ type: "call_service", domain, service, service_data: { [w.field]: w.entry, ...w.more }, return_response: true }).catch(() => null);
+    // Sonarr's calendar looks one day ahead by default, often empty: `upcoming_days` (7 by default, 1 to 30)
+    const ahead = domain === "sonarr" && service === "get_upcoming" ? { days: msDays(this._config?.upcoming_days) } : {};
+    const call = (w) => h.callWS({ type: "call_service", domain, service, service_data: { [w.field]: w.entry, ...w.more, ...ahead }, return_response: true }).catch(() => null);
     const known = this._ways[key];
     if (known) {
       const resp = await call(known);

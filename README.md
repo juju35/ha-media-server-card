@@ -124,6 +124,7 @@ entities:
 | `navigation_path` | string | | Both: a tap on the header opens this dashboard path |
 | `players` | list | every session player found | The media players of the server's sessions (Jellyfin, Plex, Emby) |
 | `max_items` | number | `4` | Items per list, 1 to 20 |
+| `upcoming_days` | number | `7` | YAML only: how many days ahead Sonarr's upcoming episodes are read, 1 to 30 |
 | `show_requests` | boolean | `true` | The requests counter and tab |
 | `requests_actions` | boolean | `false` | Both: Approve / Decline buttons on each pending request (needs `approve_action` and/or `decline_action`; read-only by default) |
 | `approve_action` | action | | YAML only: the Home Assistant action run by **Approve** (`perform-action`), with the request's data — see [Approve and decline requests](#approve-and-decline-requests) |
