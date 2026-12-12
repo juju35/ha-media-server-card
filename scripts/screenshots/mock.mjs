@@ -49,7 +49,10 @@ const LISTS = {
   "radarr.get_upcoming": { movies: [{ title: "Silver Coast", digital_release: new Date(at(2, 9)).toISOString() }] },
   "sonarr.get_queue": { shows: { "Harbor Lights S01E08": { series_title: "Harbor Lights", season_number: 1, episode_number: 8, progress: "74.2%" } } },
   "radarr.get_queue": { movies: [{ title: "North Ridge", size: 4000, sizeleft: 2760 }] },
-  "overseerr.get_requests": [{ media: { title: "Glass Garden" }, requested_by: { display_name: "Sam" }, status: "pending", media_type: "tv" }],
+  "overseerr.get_requests": [
+    { id: 42, media: { title: "Glass Garden" }, requested_by: { display_name: "Sam" }, status: "pending", media_type: "tv" },
+    { id: 43, media: { title: "Amber Fields" }, requested_by: { display_name: "Alex" }, status: "pending", media_type: "movie" },
+  ],
 };
 
 // `scene`: playing (two sessions, one paused), downloading (nothing plays), idle (nothing at all).
@@ -73,7 +76,7 @@ export const setup = (s = {}) => {
   add("sensor.sonarr_queue", scene === "idle" ? "0" : "1", { unit_of_measurement: "episodes" }, "sonarr", "queue");
   add("sensor.sonarr_disk_space", "3140", { unit_of_measurement: "GB" }, "sonarr", "diskspace");
   add("sensor.radarr_queue", scene === "idle" ? "0" : "1", { unit_of_measurement: "movies" }, "radarr", "queue");
-  add("sensor.overseerr_pending_requests", "1", {}, "overseerr", "pending_requests");
+  add("sensor.overseerr_pending_requests", "2", {}, "overseerr", "pending_requests");
   const data = { ...LISTS };
   if (scene === "idle") {
     data["sonarr.get_queue"] = { shows: {} };

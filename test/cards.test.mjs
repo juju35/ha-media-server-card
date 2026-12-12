@@ -55,7 +55,9 @@ test("items: lists, records keyed by title, nested media, progress from the size
   const c = ms.msItems({ movies: [{ title: "C", size: 100, sizeleft: 25 }] }, "queue");
   assert.equal(c[0].progress, 75);
   const d = ms.msItems([{ media: { title: "D" }, requested_by: { display_name: "Sam" }, status: 1 }], "requests");
-  assert.deepEqual([d[0].title, d[0].user, d[0].status], ["D", "Sam", "pending"]);
+  assert.deepEqual([d[0].title, d[0].user, d[0].status, d[0].id], ["D", "Sam", "pending", null]);
+  const e = ms.msItems({ requests: [{ id: 7, media: { name: "E", media_type: "tv" }, status: 1 }] }, "requests");
+  assert.deepEqual([e[0].title, e[0].id, e[0].type], ["E", 7, "tv"], "the request id and the media type kept");
 });
 
 test("a session: the series and the episode, the device, paused, the progress", () => {
@@ -77,7 +79,7 @@ test("full card: counters, what is playing, the queue, the lists from the action
   assert.equal(m.streams, 2);
   assert.equal(m.nComing, 4);
   assert.equal(m.nQueue, 2);
-  assert.equal(m.nReq, 1);
+  assert.equal(m.nReq, 2);
   assert.equal(m.coming[0].title, "Harbor Lights", "the next one first");
   assert.equal(m.queue[0].title, "Harbor Lights", "the furthest download first");
   const html = card.shadowRoot.innerHTML;
@@ -210,11 +212,184 @@ test("the editor writes only what differs from the defaults", () => {
   ed.hass = makeHass();
   const form = ed.children[0];
   const names = form.schema.flatMap((s) => (s.schema ? s.schema.map((x) => x.name) : [s.name]));
-  for (const n of ["players", "max_items", "show_requests", "illustration_theme", "entities", "language"]) assert.ok(names.includes(n), n);
+  for (const n of ["players", "max_items", "show_requests", "requests_actions", "illustration_theme", "entities", "language"]) assert.ok(names.includes(n), n);
   let out;
   ed.dispatchEvent = (e) => {
     out = e.detail.config;
   };
   form.listeners["value-changed"]({ detail: { value: { type: "custom:media-server-card", max_items: 4, show_requests: true, title: "Plex" } } });
   assert.deepEqual(json(out), { type: "custom:media-server-card", title: "Plex" });
+});
+
+// ── Approve / decline (requests_actions) ──
+const ACTIONS = {
+  requests_actions: true,
+  approve_action: { action: "perform-action", perform_action: "script.seerr_approve", data: { source: "card" } },
+  decline_action: { action: "perform-action", perform_action: "rest_command.seerr_decline" },
+};
+const openRequests = (card) => {
+  card._tab = "requests";
+  card._sig = null;
+  card._render();
+  return card.shadowRoot.innerHTML;
+};
+
+test("requests: read-only by default, the buttons only with requests_actions and an action set", async () => {
+  const plain = await make("media-server-card");
+  const html = openRequests(plain);
+  assert.match(html, /Glass Garden/);
+  assert.doesNotMatch(html, /class="ra /);
+  assert.match(html, /<span class="rq">Pending<\/span>/);
+  const half = await make("media-server-card", { approve_action: ACTIONS.approve_action }, makeHass());
+  assert.doesNotMatch(openRequests(half), /class="ra /, "an action without requests_actions: still read-only");
+  const one = await make("media-server-card", { requests_actions: true, approve_action: ACTIONS.approve_action });
+  const h1 = openRequests(one);
+  assert.match(h1, /class="ra approve" data-act="approve" data-rid="42"/);
+  assert.doesNotMatch(h1, /data-act="decline"/, "no decline_action: no Decline button");
+  const both = await make("media-server-card", ACTIONS);
+  const h2 = openRequests(both);
+  assert.match(h2, /data-act="decline" data-rid="43"/);
+  assert.match(h2, /aria-label="Decline “Amber Fields”"/);
+  assert.doesNotMatch(h2, /class="rq"/, "the buttons take the pill's place");
+});
+
+test("requests: approve runs its action with the request's id, title, type and who asked, then says so", async () => {
+  const hass = makeHass();
+  const card = await make("media-server-card", ACTIONS, hass);
+  openRequests(card);
+  const req = card._request("42");
+  let resolve;
+  hass.callService = (...a) => {
+    hass.calls.push(a);
+    return new Promise((r) => {
+      resolve = r;
+    });
+  };
+  const run = card._act("approve", req);
+  assert.match(card.shadowRoot.innerHTML, /class="ra approve busy"[^>]*disabled aria-busy="true"><ha-icon icon="mdi:loading">/, "spinning while it runs");
+  assert.match(card.shadowRoot.innerHTML, /data-act="decline" data-rid="42"[^>]*disabled>/, "the other button waits");
+  resolve();
+  await run;
+  assert.deepEqual(json(hass.calls[0]), ["script", "seerr_approve", { source: "card", request_id: 42, media_title: "Glass Garden", media_type: "tv", requested_by: "Sam" }, null, false]);
+  assert.match(card.shadowRoot.innerHTML, /<span class="rq approved">Approved<\/span>/);
+  assert.ok(card._soon, "the list fetched again shortly");
+  card.disconnectedCallback();
+});
+
+test("requests: decline asks first, in a popup at the top of the card; Cancel and Escape do nothing", async () => {
+  const hass = makeHass();
+  const card = await make("media-server-card", ACTIONS, hass);
+  openRequests(card);
+  card._openConfirm(card._request("43"));
+  const html = card.shadowRoot.innerHTML;
+  assert.match(html, /<ha-card class="lvl-playing dialog-open">/);
+  assert.match(html, /role="dialog"/);
+  assert.match(html, /Decline the request for “Amber Fields” by Alex\?/);
+  card._closeConfirm();
+  assert.equal(card._confirm, null);
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /role="dialog"/);
+  card._openConfirm(card._request("43"));
+  ms.window.fire("keydown", { key: "Escape", stopPropagation() {} });
+  assert.equal(card._confirm, null, "Escape closes it");
+  assert.equal(hass.calls.length, 0);
+  // OK: the action runs.
+  card._openConfirm(card._request("43"));
+  const backdrop = { listeners: {}, addEventListener(t, fn) { this.listeners[t] = fn; } };
+  card.shadowRoot.querySelector = (s) => (s === ".backdrop" ? backdrop : null);
+  card._bindAfter(card.shadowRoot);
+  backdrop.listeners.click({ stopPropagation() {}, target: { closest: () => ({ dataset: { confirm: "ok" } }) } });
+  await settle();
+  assert.equal(card._confirm, null);
+  assert.deepEqual(json(hass.calls[0].slice(0, 2)), ["rest_command", "seerr_decline"]);
+  assert.equal(hass.calls[0][2].request_id, 43);
+  // Left the page: the popup does not come back.
+  card._openConfirm(card._request("42"));
+  card.disconnectedCallback();
+  assert.equal(card._confirm, null);
+});
+
+test("requests: a failed action is a toast naming the request, and the buttons come back", async () => {
+  const hass = makeHass();
+  const card = await make("media-server-card", ACTIONS, hass);
+  openRequests(card);
+  hass.callService = async () => {
+    throw new Error("401 Unauthorized");
+  };
+  const events = [];
+  card.dispatchEvent = (e) => events.push(e);
+  await card._act("approve", card._request("42"));
+  const toast = events.find((e) => e.type === "hass-notification");
+  assert.equal(toast.detail.message, "Could not approve “Glass Garden”: 401 Unauthorized");
+  assert.match(card.shadowRoot.innerHTML, /class="ra approve" data-act="approve" data-rid="42"/);
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /class="rq approved"/);
+  // Another kind of action goes to Home Assistant's action handler, with the request's data.
+  const other = await make("media-server-card", { ...ACTIONS, approve_action: { action: "fire-dom-event", x: 1 } });
+  const sent = [];
+  other.dispatchEvent = (e) => sent.push(e);
+  await other._act("approve", other._request("42"));
+  assert.equal(sent[0].type, "hass-action");
+  assert.equal(sent[0].detail.config.tap_action.action, "fire-dom-event");
+  assert.equal(sent[0].detail.config.request_id, 42);
+});
+
+test("requests: the mini card's full view has the buttons; folded back, no popup left", async () => {
+  const card = await make("media-server-mini-card", ACTIONS);
+  card._zoomed = true;
+  const html = openRequests(card);
+  assert.match(html, /data-act="approve" data-rid="42"/);
+  card._openConfirm(card._request("42"));
+  assert.match(card.shadowRoot.innerHTML, /role="dialog"/);
+  card._zoomed = false;
+  card._sig = null;
+  card._render();
+  assert.equal(card._confirm, null);
+  const ed = new (ms.customElements.get("media-server-mini-card-editor"))();
+  ed.setConfig({ type: "custom:media-server-mini-card" });
+  ed.hass = makeHass();
+  const names = ed.children[0].schema.flatMap((s) => (s.schema ? s.schema.map((x) => x.name) : [s.name]));
+  assert.ok(names.includes("requests_actions"));
+});
+
+test("card charter: one outlined button style, no filled one, the collapse button under the popup's veil, 10 px tiles", () => {
+  const css = ms.cards["media-server-mini-card"].styles;
+  const rule = (sel) => css.match(new RegExp(`\\n\\s*${sel.replace(/[.*()]/g, "\\$&")} \\{([^}]*)\\}`))?.[1] ?? "";
+  // The ha-* reference button (ha-cover-card): see-through, 1 px outline at 18 % of the text colour, for every button.
+  const base = rule(".tb.back, .ra, .mb");
+  assert.match(base, /background: transparent;/);
+  assert.match(base, /border: 1px solid color-mix\(in srgb, var\(--primary-text-color, #212121\) 18%, transparent\)/);
+  assert.match(rule(".ra, .mb.ok"), /var\(--a\) 60%/, "active: the outline in the accent");
+  // Tabs as on the other ha-* cards: no face, no outline; the open one underlined in the card's colour.
+  assert.match(rule(".tb:not(.back)"), /border-bottom: 2px solid transparent/);
+  assert.match(rule(".tb.on:not(.back)"), /border-bottom-color: var\(--c\)/);
+  assert.doesNotMatch(css, /\.(tb|ra|mb)[^{]*\{[^}]*background: (var\(--secondary-background-color|color-mix\(in srgb, var\(--[a-z-]+\) 1[0-9]%)/, "no filled button");
+  assert.match(css, /ha-card\.dialog-open \.banner \.zoom \{ z-index: 0; backdrop-filter: none;/);
+  assert.match(rule(".cn"), /border-radius: 10px/);
+  assert.match(rule(".box"), /border-radius: 10px/);
+});
+
+test("the editor takes the texts of its language once they are in, in the same language", () => {
+  const ed = new (ms.customElements.get("media-server-card-editor"))();
+  const config = { type: "custom:media-server-card", language: "fr" };
+  ed.setConfig(config);
+  ed.hass = makeHass();
+  const form = ed.children[0];
+  const before = form.schema;
+  const label = form.computeLabel;
+  ed.setConfig(config);
+  assert.equal(form.schema, before, "nothing new: the same schema");
+  // The French file comes in (scripts/i18n-split.mjs fills the table): the labels and the options are drawn again.
+  const fr = ms.MS_I18N.fr;
+  const saved = [fr.ed_title, fr.ed_theme_auto];
+  fr.ed_title = "Titre (chargé)";
+  fr.ed_theme_auto = "Auto (chargé)";
+  try {
+    ed.setConfig(config);
+    assert.notEqual(form.schema, before);
+    assert.notEqual(form.computeLabel, label, "a new computeLabel redraws the labels");
+    assert.equal(form.computeLabel({ name: "title" }), "Titre (chargé)");
+    const theme = form.schema.find((f) => f.name === "illustration_theme");
+    assert.equal(theme.selector.select.options[0].label, "Auto (chargé)");
+  } finally {
+    [fr.ed_title, fr.ed_theme_auto] = saved;
+  }
 });

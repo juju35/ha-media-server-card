@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 - 2026-12-10
+
+### Features
+- Requests: optional **Approve** / **Decline** buttons on each pending Seerr request (`requests_actions`, off by default), running your own `approve_action` / `decline_action` (a script or a `rest_command`) with the request's `request_id`, `media_title`, `media_type` and `requested_by`. Decline asks first in a popup at the top of the card; the button spins while the call runs; a failure shows in a toast. Also in the mini card's full view (#17).
+
+### Fixes
+- Translations: a card built before its language file was in, and not attached to the page then (masonry view, cached view, cold start of the iOS app), is redrawn once it is in — not only the cards in the page; a language file that fails to load is fetched again (after 1, 2, 4, 8 then 16 s); the language picked in Home Assistant is fetched at start too, not only the page's. The visual editor takes the texts of its language once they are in.
+- Card charter: every button (the tabs' cross, Approve / Decline, the popup's Cancel and Decline) takes the outlined style shared by the ha-* cards — see-through, 1 px outline at 18 % of the text colour, accent tint on hover, the active one's outline, icon and text in its accent — never filled; the tabs look like the other ha-* cards' tabs (plain text over a divider, the open one underlined in the card's colour, one line scrolled sideways on a narrow card); the mini card's collapse button goes under the popup's veil (its frosted layer no longer shows above it, WebKit included); the counters and the list panel have the 10 px tile radius.
+
 ## 1.0.5 - 2026-12-10
 
 ### Fixes

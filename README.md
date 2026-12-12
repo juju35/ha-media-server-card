@@ -42,6 +42,7 @@ A Lovelace card for **your media server**: what is playing and for whom, the upc
 - **Now playing**: each session of Jellyfin, Plex or Emby, the series, season and episode or the film, the device, paused or not, and how far it is; a tap opens the player's details
 - **Queue**: the downloads of Sonarr, Radarr and Lidarr with their progress, the furthest first, and the free disk space
 - **Coming up**: the next episodes, films and albums, by day and time; **requests**: Seerr's pending requests with who asked
+- **Approve / decline** (opt-in): Approve and Decline buttons on each pending request, backed by your own script or `rest_command` (the request's id is passed to it); Decline asks first, the button spins while the call runs, a failure shows in a toast
 - **Illustrated header**: a living room whose television shows a picture that breathes while something plays and goes dark when idle; the dark theme dims the room and lights the lamp
 - **Mini card**: the state as the pill (what plays), the next episode or film as a chip; its zoom button opens the full card in place
 - Abstract thumbnails coloured from each title, never the artwork; visual editor for both cards, light and dark themes, 22 languages, no external dependency
@@ -124,12 +125,82 @@ entities:
 | `players` | list | every session player found | The media players of the server's sessions (Jellyfin, Plex, Emby) |
 | `max_items` | number | `4` | Items per list, 1 to 20 |
 | `show_requests` | boolean | `true` | The requests counter and tab |
+| `requests_actions` | boolean | `false` | Both: Approve / Decline buttons on each pending request (needs `approve_action` and/or `decline_action`; read-only by default) |
+| `approve_action` | action | | YAML only: the Home Assistant action run by **Approve** (`perform-action`), with the request's data — see [Approve and decline requests](#approve-and-decline-requests) |
+| `decline_action` | action | | YAML only: the action run by **Decline**, after a confirmation — same format as `approve_action` |
 | `illustration` | boolean | `true` | Both: the illustrated header (`false`: the classic header) |
 | `illustration_theme` | string | `auto` | Both: `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night` |
 | `animations` | boolean | `true` | Both: the television's picture while something plays |
 | `zoom` | boolean | `true` | Mini card: the zoom button |
 | `entities` | map | | Advanced (YAML only): the sensors of a role, over the discovery — `watching`, `transcoding`, `bandwidth`, `upcoming`, `queue`, `wanted`, `diskspace`, `requests` (one id or a list) |
 | `language` | string | Home Assistant's | Advanced: one of the [languages](#translations) |
+
+### Approve and decline requests
+
+The Home Assistant Seerr integration has no action to approve or decline a request, so the card calls an action of your own — a script or a `rest_command` talking to Seerr's API. Turn on `requests_actions` and set `approve_action` and/or `decline_action`, in the standard Home Assistant action format (`action: perform-action`, `perform_action`, optional `data` and `target`; `call-service` / `service` work too). A button shows only for the actions that are set; requests without an id in the integration's answer get no buttons.
+
+The card adds the request's details to the action's `data` (your own `data` keys are kept):
+
+| Variable | Example | Description |
+|---|---|---|
+| `request_id` | `42` | Seerr's request id |
+| `media_title` | `Glass Garden` | The film or series |
+| `media_type` | `tv` | `movie` or `tv` |
+| `requested_by` | `Sam` | Who asked |
+
+A **script** receives them as variables (`{{ request_id }}`), a **`rest_command`** as template variables. **Approve** runs at once; **Decline** asks first, in a popup at the top of the card. While the call runs, the button spins and the request's buttons wait; once done, the row says *Approved* / *Declined* until the list is fetched again (a couple of seconds later). A failed call shows a toast naming the request. Any other action type (`fire-dom-event`, `navigate`…) goes to Home Assistant's action handler, with the same variables next to it, and is not awaited.
+
+A complete example with `rest_command`, calling `POST /api/v1/request/{id}/approve` and `/decline` with a Seerr API key (Seerr → Settings → General → API Key):
+
+```yaml
+# configuration.yaml
+rest_command:
+  seerr_approve:
+    url: "http://seerr.local:5055/api/v1/request/{{ request_id }}/approve"
+    method: post
+    headers:
+      X-Api-Key: !secret seerr_api_key
+      accept: application/json
+  seerr_decline:
+    url: "http://seerr.local:5055/api/v1/request/{{ request_id }}/decline"
+    method: post
+    headers:
+      X-Api-Key: !secret seerr_api_key
+      accept: application/json
+```
+
+```yaml
+# The card
+type: custom:media-server-card
+requests_actions: true
+approve_action:
+  action: perform-action
+  perform_action: rest_command.seerr_approve
+decline_action:
+  action: perform-action
+  perform_action: rest_command.seerr_decline
+```
+
+A `rest_command` that reaches Seerr counts as done even when Seerr answers with an error (a wrong key: 401). To see those failures in the card's toast too, go through a script that checks the status:
+
+```yaml
+# scripts.yaml
+seerr_approve:
+  fields:
+    request_id:
+      description: Seerr request id
+  sequence:
+    - action: rest_command.seerr_approve
+      data:
+        request_id: "{{ request_id }}"
+      response_variable: seerr
+    - if: "{{ seerr.status >= 400 }}"
+      then:
+        - stop: "Seerr answered {{ seerr.status }}"
+          error: true
+```
+
+…and set `perform_action: script.seerr_approve` in the card. The same works for `decline` with `rest_command.seerr_decline`.
 
 ## Screenshots
 
@@ -142,6 +213,13 @@ entities:
 |---|---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-media-server-card/main/screenshots/ms-requests.png" alt="Requests" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-media-server-card/main/screenshots/ms-downloading.png" alt="Downloading" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-media-server-card/main/screenshots/ms-idle.png" alt="Idle" width="400"> |
 | <img src="https://raw.githubusercontent.com/juju35/ha-media-server-card/main/screenshots/ms-requests-dark.png" alt="Requests, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-media-server-card/main/screenshots/ms-downloading-dark.png" alt="Downloading, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-media-server-card/main/screenshots/ms-idle-dark.png" alt="Idle, dark" width="400"> |
+
+**Approve / decline** (`requests_actions`): the buttons on each pending request, and the confirmation before declining.
+
+| Requests with actions | Decline confirmation |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-media-server-card/main/screenshots/ms-requests-actions.png" alt="Requests with Approve and Decline" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-media-server-card/main/screenshots/ms-requests-confirm.png" alt="Decline confirmation" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-media-server-card/main/screenshots/ms-requests-actions-dark.png" alt="Requests with Approve and Decline, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-media-server-card/main/screenshots/ms-requests-confirm-dark.png" alt="Decline confirmation, dark" width="400"> |
 
 | Narrow | Dark |
 |---|---|
