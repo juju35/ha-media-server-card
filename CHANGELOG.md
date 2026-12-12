@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1 - 2026-12-12
+
+### Fixes
+- **Sonarr, coming up**: the list read Sonarr's calendar one day ahead only (Home Assistant's default for `sonarr.get_upcoming`), so it often stayed empty; it now looks 7 days ahead, set with the new YAML option `upcoming_days` (1 to 30) (#20).
+
 ## 1.1.0 - 2026-12-10
 
 ### Features
