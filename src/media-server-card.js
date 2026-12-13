@@ -821,8 +821,14 @@ class MediaServerMiniCard extends rcMini(MediaServerCard, "media-server-mini-car
           ? m.sessions[0].title
           : "";
     const c = this._config;
+    const chips = chip ? `<span class="r" title="${rcEsc(chip)}"><span>${rcEsc(chip)}</span></span>` : "";
+    // `illustration: false`: the plain mini card, like the full card's plain header.
+    if (c.illustration === false) {
+      this._paintMini({ level: m.state, icon: MS_ICONS[m.state], status: m.none ? "" : status, chips, cls: this._dark() ? " dk" : "" });
+      return;
+    }
     this.shadowRoot.innerHTML = `<style>${RC_BASE_STYLES}${this.constructor.styles}</style>
-      <ha-card class="lvl-${m.state} bn${this._dark() ? " dk" : ""}">${this._banner(m, chip ? `<div class="rs"><span class="r" title="${rcEsc(chip)}"><span>${rcEsc(chip)}</span></span></div>` : "", m.none ? "" : status)}</ha-card>`;
+      <ha-card class="lvl-${m.state} bn${this._dark() ? " dk" : ""}">${this._banner(m, chips ? `<div class="rs">${chips}</div>` : "", m.none ? "" : status)}</ha-card>`;
     if (c.navigation_path) rcBindNav(this.shadowRoot.querySelector(".head"), c.navigation_path);
     this._fitPill();
   }

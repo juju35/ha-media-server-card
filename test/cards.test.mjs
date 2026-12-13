@@ -207,6 +207,23 @@ test("mini card: the state as the pill, the next episode as a chip", async () =>
   assert.match(card.shadowRoot.innerHTML, /class="ctr"/);
 });
 
+test("mini card: illustration false is plain collapsed and zoomed, true or omitted keeps the banner", async () => {
+  for (const extra of [{}, { illustration: true }]) {
+    const c = await make("media-server-mini-card", extra);
+    assert.match(c.shadowRoot.innerHTML, /class="banner/, JSON.stringify(extra));
+  }
+  const card = await make("media-server-mini-card", { illustration: false });
+  const html = card.shadowRoot.innerHTML;
+  assert.doesNotMatch(html, /class="banner/, "no banner collapsed");
+  assert.match(html, /<div class="mini">/);
+  assert.match(html, /<span class="st" title="Playing: 2">/);
+  card._zoomed = true;
+  card._sig = null;
+  card._render();
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /class="banner/, "no banner zoomed");
+  assert.match(card.shadowRoot.innerHTML, /class="ctr"/);
+});
+
 test("the dark theme", async () => {
   const card = await make("media-server-card", {}, makeHass("playing", { themes: { darkMode: true } }));
   assert.match(card.shadowRoot.innerHTML, /<ha-card class="lvl-playing dk">/);
