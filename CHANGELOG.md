@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.2 - 2026-12-13
+
+### Fixes
+- Mini card: `illustration: false` now applies to the collapsed view too. Only the expanded view honoured it: the collapsed card kept the illustrated header. It now shows the plain compact header — the server badge, the title, the status and the next episode chip — and the zoom button works as before. A chip with no entity to open no longer reacts to a tap.
+
 ## 1.1.1 - 2026-12-12
 
 ### Fixes
