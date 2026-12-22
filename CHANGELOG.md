@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0 - 2026-12-22
+
+### Features
+- The illustrated header is redrawn as a film library, day and night: posters on a rail, shelves of films, a small server and a projector.
+- While something plays, the projector lights the screen, its beam breathing and its reels turning; idle, its lamp is out.
+- The picture fades in right of the text, whatever the length of the title and the width of the card.
+
 ## 1.1.2 - 2026-12-13
 
 ### Fixes
