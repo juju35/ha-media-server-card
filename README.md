@@ -43,7 +43,7 @@ A Lovelace card for **your media server**: what is playing and for whom, the upc
 - **Queue**: the downloads of Sonarr, Radarr and Lidarr with their progress, the furthest first, and the free disk space
 - **Coming up**: the next episodes, films and albums, by day and time; **requests**: Seerr's pending requests with who asked
 - **Approve / decline** (opt-in): Approve and Decline buttons on each pending request, backed by your own script or `rest_command` (the request's id is passed to it); Decline asks first, the button spins while the call runs, a failure shows in a toast
-- **Illustrated header**: a living room whose television shows a picture that breathes while something plays and goes dark when idle; the dark theme dims the room and lights the lamp
+- **Illustrated header**: a film library with its posters, its shelves and a projector that lights the screen while something plays, its reels turning, and goes out when idle; the dark theme dims the room
 - **Mini card**: the state as the pill (what plays), the next episode or film as a chip; its zoom button opens the full card in place
 - Abstract thumbnails coloured from each title, never the artwork; visual editor for both cards, light and dark themes, 22 languages, no external dependency
 
@@ -131,7 +131,7 @@ entities:
 | `decline_action` | action | | YAML only: the action run by **Decline**, after a confirmation — same format as `approve_action` |
 | `illustration` | boolean | `true` | Both: the illustrated header (`false`: the classic header) |
 | `illustration_theme` | string | `auto` | Both: `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night` |
-| `animations` | boolean | `true` | Both: the television's picture while something plays |
+| `animations` | boolean | `true` | Both: the projector's beam and reels while something plays |
 | `zoom` | boolean | `true` | Mini card: the zoom button |
 | `entities` | map | | Advanced (YAML only): the sensors of a role, over the discovery — `watching`, `transcoding`, `bandwidth`, `upcoming`, `queue`, `wanted`, `diskspace`, `requests` (one id or a list) |
 | `language` | string | Home Assistant's | Advanced: one of the [languages](#translations) |
@@ -226,7 +226,7 @@ seerr_approve:
 |---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-media-server-card/main/screenshots/ms-narrow.png" alt="Narrow" width="300"> | <img src="https://raw.githubusercontent.com/juju35/ha-media-server-card/main/screenshots/ms-narrow-dark.png" alt="Narrow, dark" width="300"> |
 
-**Playing animation**: the television's picture breathes while something plays (still with `animations: false`, or when the system asks for reduced motion).
+**Playing animation**: the projector's beam breathes and its reels turn while something plays (still with `animations: false`, or when the system asks for reduced motion).
 
 | Light | Dark |
 |---|---|

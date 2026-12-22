@@ -12,7 +12,7 @@ const MS_TABS = [
   ["queue", "c_downloads", "mdi:download"],
   ["requests", "c_requests", "mdi:account-clock"],
 ];
-// One loop of the banner's animation (s): the screen's picture breathes while something plays.
+// One loop of the banner's animation (s): the projector's beam breathes and its reels turn while something plays.
 const MS_LOOP = 3;
 // How often the lists are fetched again (ms); a count that changes fetches them MS_DEBOUNCE later, once for a burst of
 // changes; an action that never answered is tried again after MS_RETRY.
@@ -23,30 +23,70 @@ const MS_RETRY = 15 * 60 * 1000;
 const MS_RID = /^[\w-]{1,64}$/;
 
 // ── Banner ───────────────────────────────────────────────────────────────────
-// The illustrated header's scene: 200 × 80, drawn to the banner's right edge. A living room: the television on its
-// stand, a speaker, a lamp and the arm of the sofa. While something plays, the screen shows a picture that breathes
-// and a play sign; idle, the screen is off. By night (the dark theme), the room is dark and the lamp is lit.
-const msScene = ({ night, playing, animate, uid }) => {
-  const wall = night ? "#2a2433" : "#efe8f4";
-  const tv = night ? "#0e0c13" : "#1d1b26";
-  const sofa = night ? ["#4b3f6b", "#40365c"] : ["#8e7cc3", "#7b68b0"];
-  const glow = animate && playing ? `<animate attributeName="opacity" values=".12;.32;.12" dur="${MS_LOOP}s" repeatCount="indefinite"/>` : "";
-  const shift = animate && playing ? `<animateTransform attributeName="gradientTransform" type="translate" values="0 0;.25 0;0 0" dur="${MS_LOOP}s" repeatCount="indefinite"/>` : "";
-  const screen = playing
-    ? `<rect x="73" y="13" width="80" height="44" rx="1" fill="url(#s${uid})"/>
-       <circle cx="96" cy="30" r="9" fill="#fff" opacity=".18">${glow}</circle>
-       <path d="M74 54 L96 38 L112 48 L130 34 L152 50 L152 56 L74 56Z" fill="#000" opacity=".18"/>
-       <path d="M108 30 L108 42 L118 36Z" fill="#fff" opacity=".9"/>`
-    : `<rect x="73" y="13" width="80" height="44" rx="1" fill="${night ? "#16131d" : "#2b2836"}"/><path d="M78 16 L100 16 L80 34Z" fill="#fff" opacity=".05"/>`;
-  return `<defs><linearGradient id="s${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7048e8"/><stop offset="1" stop-color="#e64980"/>${shift}</linearGradient></defs>
-    <rect width="200" height="80" fill="${wall}" opacity=".0"/>
-    <rect x="70" y="10" width="86" height="50" rx="3" fill="${tv}"/>${screen}
-    <rect x="104" y="60" width="18" height="4" fill="${tv}"/>
-    <rect x="60" y="64" width="110" height="6" rx="1" fill="${night ? "#4a372f" : "#6d4c41"}"/>
-    <rect x="164" y="34" width="12" height="30" rx="2" fill="${night ? "#241f2c" : "#3b3346"}"/><circle cx="170" cy="44" r="3" fill="#6b5f7a"/><circle cx="170" cy="55" r="4" fill="#6b5f7a"/>
-    <path d="M8 80 V58 Q8 50 16 50 H52 Q60 50 60 58 V80Z" fill="${sofa[0]}"/><rect x="4" y="60" width="60" height="20" rx="6" fill="${sofa[1]}"/>
-    <rect x="182" y="40" width="3" height="28" fill="#6b5f7a"/><path d="M176 40 H192 L188 30 H180Z" fill="${night ? "#ffd75e" : "#ffe8a3"}"/>
-    ${night ? `<path d="M178 40 L170 72 H198 L190 40Z" fill="#ffd75e" opacity=".12"/>` : ""}`;
+// The illustrated header's scene: 230 × 80 (x 200 to 430), drawn from the banner's right edge and fading in after the
+// text. A film library: posters on a rail, shelves of films, a small server and a projector. While something plays, the
+// projector lights the screen, its beam breathing and its reels turning; idle, its lamp is out. By night (the dark theme),
+// the room is dark. No ids, so that two cards on a page never share one.
+const msScene = ({ night, playing, animate }) => {
+  const k = (day, dark) => (night ? dark : day);
+  const films = (y, colors, drop) =>
+    Array.from({ length: 21 }, (_, i) => `<rect x="${(226 + i * 4.2).toFixed(1)}" y="${y + (i % 2) * drop}" width="3.6" height="${12 - (i % 2) * drop}" fill="${colors[i % 3]}" rx=".4"/>`).join("");
+  const move = animate && playing;
+  const beam = move ? `<animate attributeName="opacity" values="${k(".75;.5;.7;.55;.75", ".42;.28;.4;.3;.42")}" dur="${MS_LOOP}s" repeatCount="indefinite"/>` : "";
+  // A reel of film: five holes, a fifth of a turn per loop, so that it loops without a jump.
+  const reel = (x, y, r) => {
+    const holes = [0, 1, 2, 3, 4]
+      .map((i) => `<circle cx="${(x + r * 0.63 * Math.cos((i * 2 * Math.PI) / 5)).toFixed(2)}" cy="${(y + r * 0.63 * Math.sin((i * 2 * Math.PI) / 5)).toFixed(2)}" r="${(r * 0.25).toFixed(2)}" fill="#24303d"/>`)
+      .join("");
+    const turn = move ? `<animateTransform attributeName="transform" type="rotate" values="0 ${x} ${y};72 ${x} ${y}" dur="${MS_LOOP}s" repeatCount="indefinite"/>` : "";
+    return `<circle cx="${x}" cy="${y}" r="${r + 1.5}" fill="#24303d"/><circle cx="${x}" cy="${y}" r="${r}" fill="#8b98a8"/><g>${holes}${turn}</g><circle cx="${x}" cy="${y}" r="1.5" fill="#24303d"/>`;
+  };
+  return `<rect x="222" y="4" width="96" height="3" fill="#c9a227" rx="1"/>
+    <rect x="226" y="9" width="20" height="29" fill="#e2574c" rx="1" stroke="#fff" stroke-width="1.2"/>
+    <circle cx="236" cy="21" r="5.5" fill="#ffd98a"/>
+    <rect x="229" y="33" width="14" height="2" fill="#ffd98a" rx="0.5"/>
+    <rect x="249.5" y="9" width="20" height="29" fill="#2f7fa0" rx="1" stroke="#fff" stroke-width="1.2"/>
+    <path d="M251.5 35l8 -14l8 14Z" fill="#cfeefd"/>
+    <rect x="252.5" y="33" width="14" height="2" fill="#cfeefd" rx="0.5"/>
+    <rect x="273" y="9" width="20" height="29" fill="#6f4bc0" rx="1" stroke="#fff" stroke-width="1.2"/>
+    <circle cx="283" cy="21" r="5.5" fill="#ffb3dc"/>
+    <rect x="276" y="33" width="14" height="2" fill="#ffb3dc" rx="0.5"/>
+    <rect x="296.5" y="9" width="20" height="29" fill="#2f8f6a" rx="1" stroke="#fff" stroke-width="1.2"/>
+    <path d="M298.5 35l8 -14l8 14Z" fill="#e6f7c9"/>
+    <rect x="299.5" y="33" width="14" height="2" fill="#e6f7c9" rx="0.5"/>
+    <rect x="222" y="46" width="96" height="34" fill="${k("#7d5230", "#3f2d20")}" rx="1"/>
+    <rect x="225" y="48" width="90" height="14" fill="${k("#5b3a20", "#2a1d13")}"/>
+    ${films(50, ["#e2574c", "#f2b03d", "#2fae9a"], 0)}
+    <rect x="225" y="64" width="90" height="14" fill="${k("#5b3a20", "#2a1d13")}"/>
+    ${films(66, ["#4f86c6", "#8f6bd0", "#dfe5ea"], 1)}
+    ${playing ? `<path class="beam" d="M380 47L331 12V64Z" fill="#fff3c4" opacity="${k("0.7", "0.4")}">${beam}</path>` : ""}
+    <rect x="326" y="8" width="5" height="60" fill="${k("#fff", "#cfc9e0")}" rx="1"/>
+    <rect x="384" y="38" width="34" height="22" fill="#434d59" rx="3"/>
+    <rect x="378" y="42" width="8" height="11" fill="#24303d" rx="1"/>
+    <circle cx="379" cy="47.5" r="3" fill="${playing ? "#ffe9a8" : "#59636f"}"/>
+    ${reel(392, 24, 10.5)}${reel(416, 26, 8.5)}
+    <circle cx="410" cy="46" r="2" fill="#2fb457"/>
+    <path d="M400 60L388 80M400 60L414 80M400 60V80" stroke="#59636f" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="340" y="70" width="32" height="10" fill="#24303d" rx="1.5"/>
+    <circle cx="346" cy="75" r="1.3" fill="#2fb457"/>
+    <path d="M352 75h15" stroke="#6b7786" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+};
+
+// The picture fades in right of the header's text, whatever its length and the card's width: --sf0 and --sf1 are where
+// the fade starts and ends in the picture. `limit`: the share of the picture the text may cover at most.
+const fitScene = (root, text, limit) => {
+  const banner = root?.querySelector?.(".banner");
+  const box = banner?.querySelector?.(".room")?.getBoundingClientRect?.();
+  if (!box?.width || !banner.style?.setProperty) return;
+  let end = 0;
+  for (const n of banner.querySelectorAll(text)) {
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    end = Math.max(end, Math.min(n.getBoundingClientRect().right, range.getBoundingClientRect().right));
+  }
+  const from = Math.round(Math.min(Math.max(end - box.left - 4, 0), box.width * limit));
+  banner.style.setProperty("--sf0", `${from}px`);
+  banner.style.setProperty("--sf1", `${from + Math.round(box.width * 0.15)}px`);
 };
 
 // The status pill's place, decided by measurement after each render and each new width (the same rule on every
@@ -332,22 +372,16 @@ class MediaServerCard extends RcCard {
     }
   }
 
-  // Unique per card: the SVG ids of several cards on one page never clash.
-  _id() {
-    this._uid ||= Math.random().toString(36).slice(2, 8);
-    return this._uid;
-  }
-
   _status(m) {
     return m.state === "playing" ? this._t("st_playing", { n: m.streams }) : this._t(`st_${m.state === "none" ? "offline" : m.state}`);
   }
 
   // The illustrated header: the badge (the state's icon, in the state's colour), the title and `sub` on the wall at
-  // the left, the living room at the right, a 10 px parquet strip edge to edge.
+  // the left, the film library at the right, a 10 px parquet strip edge to edge.
   _banner(m, sub, pill = "") {
     const nav = this._config.navigation_path;
     const night = this._night();
-    const scene = msScene({ night, playing: m.playing, animate: this._animate(), uid: this._id() });
+    const scene = msScene({ night, playing: m.playing, animate: this._animate() });
     const chip = pill ? `<span class="bpill" title="${rcEsc(pill)}" aria-label="${rcEsc(pill)}"><span class="bdot"></span><span class="bpt">${rcEsc(pill)}</span></span>` : "";
     return `
       <div class="banner${night ? " night" : ""}">
@@ -355,7 +389,7 @@ class MediaServerCard extends RcCard {
           <div class="badge"><ha-icon icon="${MS_ICONS[m.state]}"></ha-icon></div>
           <div class="tt"><div class="trow"><div class="title">${rcEsc(m.name)}</div>${chip}</div>${sub}</div>
         </div>
-        <svg class="room" viewBox="0 0 200 80" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${scene}</svg>
+        <svg class="room" viewBox="200 0 230 80" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${scene}</svg>
         <div class="ground"></div>
       </div>`;
   }
@@ -366,6 +400,7 @@ class MediaServerCard extends RcCard {
       const banner = row.closest(".banner");
       msPlacePill(banner || row.closest(".head"), row, banner?.querySelector(".ground"));
     }
+    fitScene(this.shadowRoot, ".head :is(.title, .subt, .bpill, .rs)", 0.5);
   }
 
   _ep(x) {
@@ -701,12 +736,12 @@ class MediaServerCard extends RcCard {
       .pl { grid-template-columns: minmax(0, 1fr); }
       .cv { font-size: 22px; }
     }
-    /* Illustrated header (banner): 90 px, edge to edge, the title on the wall, the living room at the right,
+    /* Illustrated header (banner): 90 px, edge to edge, the title on the wall, the film library at the right,
        a 10 px parquet strip at the bottom. The badge's icon is in the state's colour, grey when idle, by day and night. */
     .banner { position: relative; display: flex; height: 90px; margin: -12px -12px 0; overflow: hidden;
-              background: linear-gradient(180deg, #f3eef7 0%, #e9e1f1 100%);
+              background: linear-gradient(180deg, #f1e9fc 0%, #ddccf3 100%);
               --bt: #0d2a45; --bs: #3b5b78; --ic: color-mix(in srgb, var(--c) 85%, #10283f); --sw: min(200px, 56%); }
-    .banner.night { background: linear-gradient(180deg, #231e2c 0%, #2b2436 100%); --bt: #fff; --bs: rgba(255,255,255,.78); --ic: color-mix(in srgb, var(--c) 72%, #fff); }
+    .banner.night { background: linear-gradient(180deg, #271d3d 0%, #3a2a58 100%); --bt: #fff; --bs: rgba(255,255,255,.78); --ic: color-mix(in srgb, var(--c) 72%, #fff); }
     .lvl-idle .banner, .lvl-offline .banner, .lvl-none .banner { --ic: #6b7680; }
     .lvl-idle .banner.night, .lvl-offline .banner.night, .lvl-none .banner.night { --ic: #a7b0b8; }
     .banner .head { position: relative; z-index: 1; flex: 1; min-width: 0; height: 80px; box-sizing: border-box;
@@ -716,9 +751,12 @@ class MediaServerCard extends RcCard {
     .banner.night .badge { background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
     .banner .title { color: var(--bt); }
     .banner .subt { color: var(--bs); font-size: 13px; }
-    .banner .room { position: absolute; right: 0; bottom: 10px; width: var(--sw); height: calc(80px * var(--sk, 1)); }
-    .banner .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: repeating-linear-gradient(90deg, #8d6e63 0 26px, #9c7b6f 26px 52px); }
-    .banner.night .ground { background: repeating-linear-gradient(90deg, #3e2f2a 0 26px, #4a3830 26px 52px); }
+    /* --sw is the width the text leaves the picture, which fades in after it; --sk its scale. */
+    .banner .room { position: absolute; right: 0; bottom: 10px; width: calc(230px * var(--sk, 1)); height: calc(80px * var(--sk, 1)); overflow: hidden;
+                    -webkit-mask-image: linear-gradient(90deg, transparent var(--sf0, 0px), #000 var(--sf1, 34px), #000 calc(100% - var(--sf2, 0px)), transparent); mask-image: linear-gradient(90deg, transparent var(--sf0, 0px), #000 var(--sf1, 34px), #000 calc(100% - var(--sf2, 0px)), transparent); }
+    .banner:has(.zoom) .room { right: 26px; --sf2: 14px; }
+    .banner .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: linear-gradient(#b598b4, #b598b4) 0 0 / 100% 1px no-repeat, repeating-linear-gradient(90deg, #8f7391 0 1px, #a98aa8 1px 40px); }
+    .banner.night .ground { background: linear-gradient(#5d4a68, #5d4a68) 0 0 / 100% 1px no-repeat, repeating-linear-gradient(90deg, #2f2438 0 1px, #40324c 1px 40px); }
     /* The mini card's expand / collapse button: 24 px, frosted, 5 px from the banner's top right corner. */
     .banner .zoom { position: absolute; z-index: 2; top: 5px; right: 5px; width: 24px; height: 24px; margin: 0; color: #33506b;
                     background: rgba(255,255,255,.55); box-shadow: inset 0 0 0 1px rgba(255,255,255,.7); backdrop-filter: blur(4px); }
@@ -756,10 +794,10 @@ class MediaServerCard extends RcCard {
     /* The mini card: the banner alone, its readings as chips on the wall. */
     ha-card.bn { padding: 0; }
     ha-card.bn > .banner { margin: 0; --sw: min(200px, 46%); }
-    /* Narrower cards: the room is drawn smaller (75 %, 62 %, then 50 % of its height, its left part cropped). */
-    @container (max-width: 420px) { .banner, ha-card.bn > .banner { --sw: 150px; --sk: .75; } }
-    @container (max-width: 340px) { .banner, ha-card.bn > .banner { --sw: 112px; --sk: .62; } }
-    @container (max-width: 260px) { .banner, ha-card.bn > .banner { --sw: 70px; --sk: .5; } }
+    /* Narrower cards: the room is drawn smaller (75 %, then 55 % of its height). */
+    @container (max-width: 420px) { .banner, ha-card.bn > .banner { --sw: 150px; } }
+    @container (max-width: 340px) { .banner, ha-card.bn > .banner { --sw: 112px; --sk: .75; } }
+    @container (max-width: 260px) { .banner, ha-card.bn > .banner { --sw: 70px; --sk: .55; } }
     /* The chips that do not fit wrap to a second line, hidden: never a chip cut to "R…". */
     .banner .rs { display: flex; flex-wrap: wrap; gap: 4px; height: 20px; margin: 3px 0 0 -2px; min-width: 0; overflow: hidden; }
     .banner .r { flex: none; line-height: 20px; padding: 0 7px; color: var(--bt); background: rgba(255,255,255,.62); }
