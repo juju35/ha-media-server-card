@@ -513,7 +513,7 @@ class MediaServerCard extends RcCard {
 
   _bindAfter(root) {
     for (const b of root.querySelectorAll("[data-tab]") || [])
-      b.addEventListener("click", (ev) => {
+      rcOn(b, "click", (ev) => {
         ev.stopPropagation();
         const tab = b.dataset.tab || null;
         // A counter opens its list, and closes it when it is the one open; a tab opens its list; the cross closes.
@@ -521,14 +521,14 @@ class MediaServerCard extends RcCard {
         this._sig = null;
         this._render();
       });
-    for (const b of root.querySelectorAll(".ps[data-id]") || []) b.addEventListener("click", () => rcMoreInfo(this, b.dataset.id));
+    for (const b of root.querySelectorAll(".ps[data-id]") || []) rcOn(b, "click", () => rcMoreInfo(this, b.dataset.id));
     // A narrow card scrolls its tab list sideways: the open tab is brought into view (that list only, never the page).
     const open = root.querySelector(".tb.on:not(.back)");
     const list = open?.parentElement;
     if (list && list.scrollWidth > list.clientWidth) list.scrollLeft = Math.max(0, open.offsetLeft - list.offsetLeft + open.offsetWidth - list.clientWidth);
     // Approve at once; decline after the confirmation popup.
     for (const b of root.querySelectorAll(".ra[data-act]") || [])
-      b.addEventListener("click", (ev) => {
+      rcOn(b, "click", (ev) => {
         ev.stopPropagation();
         const req = this._request(b.dataset.rid);
         if (!req || this._acting?.[b.dataset.rid]) return;
@@ -536,7 +536,7 @@ class MediaServerCard extends RcCard {
         else this._act("approve", req);
       });
     const backdrop = root.querySelector(".backdrop");
-    backdrop?.addEventListener("click", (ev) => {
+    rcOn(backdrop, "click", (ev) => {
       ev.stopPropagation();
       const act = ev.target?.closest?.("[data-confirm]")?.dataset.confirm;
       if (act === "ok") {
