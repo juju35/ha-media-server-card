@@ -134,7 +134,7 @@ entities:
 | `decline_action` | action | | YAML only: the action run by **Decline**, after a confirmation — same format as `approve_action` |
 | `illustration` | boolean | `true` | Both: the illustrated header (`false`: the classic header) |
 | `illustration_theme` | string | `auto` | Both: `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night` |
-| `animations` | boolean | `true` | Both: the projector's beam and reels while something plays |
+| `animations` | boolean | `true` | Both: the projector's beam and reels while something plays. `false` stops everything that moves in this card, its transitions too |
 | `zoom` | boolean | `true` | Mini card: the zoom button |
 | `entities` | map | | Advanced (YAML only): the sensors of a role, over the discovery — `watching`, `transcoding`, `bandwidth`, `upcoming`, `queue`, `wanted`, `diskspace`, `requests` (one id or a list) |
 | `language` | string | Home Assistant's | Advanced: one of the [languages](#translations) |
